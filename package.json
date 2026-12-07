@@ -1,3 +1,4 @@
+
 {
   "name": "basepulse-ai",
   "version": "0.1.0",
@@ -6,12 +7,21 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "@tanstack/react-query": "^5.108.4",
+    "jose": "^6.3.0",
+    "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "recharts": "^3.11.3",
+    "siwe": "^3.0.0",
+    "viem": "^2.58.10",
+    "wagmi": "^3.7.12"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
@@ -21,6 +31,10 @@
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
   }
 }
