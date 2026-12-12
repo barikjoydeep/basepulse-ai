@@ -1,4 +1,4 @@
-
+﻿
 "use client";
 
 import { useEffect, useState } from "react";
@@ -10,6 +10,7 @@ import {
   Bell,
   BrainCircuit,
   ChartNoAxesCombined,
+  ChartCandlestick,
   CircleDollarSign,
   Compass,
   FileSearch,
@@ -241,6 +242,7 @@ const navigation = [
   { label: "Research", icon: FileSearch, target: "#research" },
   { label: "Asset Explorer", icon: Compass, target: "#assets" },
   { label: "DeFi Intelligence", icon: CircleDollarSign, target: "/defi-intelligence" },
+  { label: "Tokenized Stocks", icon: ChartCandlestick, target: "/tokenized-stocks" },
 ];
 
 const features = [
@@ -291,7 +293,7 @@ function formatEthBalance(value: bigint, decimals: number) {
 
 function formatUsd(value: number | null) {
   if (value === null || !Number.isFinite(value)) {
-    return "—";
+    return "Unavailable";
   }
 
   return new Intl.NumberFormat("en-US", {
@@ -303,13 +305,13 @@ function formatUsd(value: number | null) {
 
 function formatAaveUsd(value: number | string | null | undefined) {
   if (value === null || value === undefined || value === "") {
-    return "—";
+    return "Unavailable";
   }
 
   const parsed = Number(value);
 
   if (!Number.isFinite(parsed)) {
-    return "—";
+    return "Unavailable";
   }
 
   return formatUsd(parsed);
@@ -361,13 +363,13 @@ function formatMorphoAmount(value: string | null | undefined) {
 
 function formatMorphoUsd(value: string | null | undefined) {
   if (value === null || value === undefined || value === "") {
-    return "—";
+    return "Unavailable";
   }
 
   const parsed = Number(value);
 
   if (!Number.isFinite(parsed)) {
-    return "—";
+    return "Unavailable";
   }
 
   return formatUsd(parsed);
@@ -391,13 +393,13 @@ function formatCompoundAmount(value: string | undefined) {
 
 function formatCompoundUsd(value: string | undefined) {
   if (value === undefined || value === "") {
-    return "—";
+    return "Unavailable";
   }
 
   const parsed = Number(value);
 
   if (!Number.isFinite(parsed)) {
-    return "—";
+    return "Unavailable";
   }
 
   return formatUsd(parsed);
@@ -916,7 +918,7 @@ export default function Home() {
             : "Waiting for balance data...";
 
   const defiPositionValue = !isConnected || !isBaseMainnet
-    ? "—"
+    ? "Unavailable"
     : defiPositionsLoading ||
         aaveLoading ||
         compoundLoading ||
@@ -998,7 +1000,7 @@ export default function Home() {
             </div>
 
             <div className="mt-2 text-[11px] text-zinc-600">
-              Base Mainnet · Chain ID 8453
+              Base Mainnet | Chain ID 8453
             </div>
           </div>
         </aside>
@@ -1091,7 +1093,7 @@ export default function Home() {
                       ? `${ethBalance} ${balance?.symbol || "ETH"}`
                       : isError
                         ? "Unavailable"
-                        : "—"}
+                        : "Unavailable"}
                   </div>
 
                   <div className="mt-2 text-sm font-medium text-emerald-400">
@@ -1125,7 +1127,7 @@ export default function Home() {
                 {[
                   {
                     label: "24H Portfolio Change",
-                    value: "—",
+                    value: "Unavailable",
                     description: "Historical data not available yet",
                     icon: ChartNoAxesCombined,
                   },
@@ -1133,7 +1135,7 @@ export default function Home() {
                     label: "Total Portfolio Value",
                     value:
                       !isConnected || !isBaseMainnet
-                        ? "—"
+                        ? "Unavailable"
                         : totalPortfolioValue !== null
                           ? formatUsd(totalPortfolioValue)
                           : isLoading ||
@@ -1142,7 +1144,7 @@ export default function Home() {
                             ? "Loading..."
                             : "Unavailable",
                     description:
-                      "ETH + priced ERC-20 estimates · Unpriced tokens excluded",
+                      "ETH + priced ERC-20 estimates | Unpriced tokens excluded",
                     icon: CircleDollarSign,
                   },
                   {
@@ -1443,7 +1445,7 @@ export default function Home() {
                                       <p className="mt-2 text-sm font-semibold text-white">
                                         {position.apy?.formatted
                                           ? `${position.apy.formatted}%`
-                                          : "—"}
+                                          : "Unavailable"}
                                       </p>
                                     </div>
                                   </div>
@@ -1521,7 +1523,7 @@ export default function Home() {
                                       <p className="mt-2 text-sm font-semibold text-white">
                                         {position.apy?.formatted
                                           ? `${position.apy.formatted}%`
-                                          : "—"}
+                                          : "Unavailable"}
                                       </p>
                                     </div>
                                   </div>
@@ -1580,7 +1582,7 @@ export default function Home() {
                                 {compoundData.baseAsset?.symbol || "Base Asset"}
                               </p>
                               <p className="mt-1 text-xs text-zinc-500">
-                                Compound V3 · Base Mainnet
+                                Compound V3 | Base Mainnet
                               </p>
                             </div>
 
@@ -2008,7 +2010,7 @@ export default function Home() {
             </section>
 
             <footer className="flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-5 text-xs text-zinc-600 sm:flex-row">
-              <span>BasePulse AI © 2026</span>
+              <span>BasePulse AI (C) 2026</span>
               <span>Financial intelligence for the Base ecosystem</span>
             </footer>
           </div>
@@ -2017,3 +2019,5 @@ export default function Home() {
     </main>
   );
 }
+
+
