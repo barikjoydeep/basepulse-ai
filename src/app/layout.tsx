@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
+import SupportFooter from "@/components/support-footer";
 
 export const metadata: Metadata = {
   title: "BasePulse AI | Financial Intelligence",
@@ -17,7 +18,10 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body>
-        <Providers>{children}</Providers>
+        <Providers>
+          {children}
+          <SupportFooter />
+        </Providers>
       </body>
     </html>
   );
