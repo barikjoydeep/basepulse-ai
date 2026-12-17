@@ -1,8 +1,10 @@
-
+﻿
 const MORPHO_API = "https://api.morpho.org/v0";
 const BASE_CHAIN_ID = 8453;
 const REQUEST_TIMEOUT_MS = 20000;
 const CONCURRENCY_LIMIT = 6;
+const MAX_MARKET_PAGES = 20;
+const MARKET_PAGE_SIZE = 1000;
 const ZERO_ADDRESS = "0x0000000000000000000000000000000000000000";
 const APY_OUTLIER_THRESHOLD = 1;
 
@@ -54,6 +56,11 @@ type MorphoTokenPrice = {
   provider: string;
 };
 
+type MorphoMarketsResponse = {
+  data: MorphoMarketRecord[];
+  cursor?: string | null;
+};
+
 export type MorphoTokenInfo = {
   address: string;
   name: string;
@@ -100,14 +107,22 @@ export type MorphoBaseData = {
   network: string;
   chainId: number;
   provider: string;
+
   marketCount: number;
   successfulMarketCount: number;
   failedMarketCount: number;
+
+  paginationComplete: boolean;
+  pagesFetched: number;
+  nextCursor: string | null;
+
   totalSupplyUsd: number | null;
   totalBorrowUsd: number | null;
   totalLiquidityUsd: number | null;
+
   weightedSupplyApy: WeightedApySummary;
   weightedBorrowApy: WeightedApySummary;
+
   source: string;
   fetchedAt: string;
   methodologyNote: string;
@@ -132,7 +147,9 @@ async function fetchJson<T>(url: string): Promise<T> {
   });
 
   if (!response.ok) {
-    throw new Error(`Morpho API request failed: ${response.status}`);
+    throw new Error(
+      `Morpho API request failed: ${response.status}`
+    );
   }
 
   return (await response.json()) as T;
@@ -294,7 +311,8 @@ function calculateWeightedApy(
     marketCounts[period] = eligibleMarkets.length;
 
     outlierCounts[period] = eligibleMarkets.filter(
-      (market) => Math.abs(market[apyField][period] ?? 0) >
+      (market) =>
+        Math.abs(market[apyField][period] ?? 0) >
         APY_OUTLIER_THRESHOLD
     ).length;
   }
@@ -588,31 +606,105 @@ async function getMarketData(
   }
 }
 
+async function fetchAllMarketRecords(): Promise<{
+  records: MorphoMarketRecord[];
+  paginationComplete: boolean;
+  pagesFetched: number;
+  nextCursor: string | null;
+}> {
+  const records: MorphoMarketRecord[] = [];
+  const seenCursors = new Set<string>();
+  const seenMarketIds = new Set<string>();
+
+  let cursor: string | null = null;
+  let pagesFetched = 0;
+  let paginationComplete = false;
+
+  while (pagesFetched < MAX_MARKET_PAGES) {
+    const url = new URL(`${MORPHO_API}/blue/markets`);
+
+    url.searchParams.set("chain_id", String(BASE_CHAIN_ID));
+    url.searchParams.set("listed", "true");
+    url.searchParams.set("limit", String(MARKET_PAGE_SIZE));
+
+    if (cursor) {
+      url.searchParams.set("cursor", cursor);
+    }
+
+    const response = await fetchJson<MorphoMarketsResponse>(
+      url.toString()
+    );
+
+    if (!Array.isArray(response.data)) {
+      throw new Error("Invalid Morpho markets response.");
+    }
+
+    for (const market of response.data) {
+      if (
+        market.chain_id !== BASE_CHAIN_ID ||
+        typeof market.market_id !== "string" ||
+        typeof market.loan_token !== "string" ||
+        typeof market.collateral_token !== "string"
+      ) {
+        continue;
+      }
+
+      const marketId = market.market_id.toLowerCase();
+
+      if (seenMarketIds.has(marketId)) {
+        continue;
+      }
+
+      seenMarketIds.add(marketId);
+      records.push(market);
+    }
+
+    pagesFetched += 1;
+
+    const nextCursor =
+      typeof response.cursor === "string" &&
+      response.cursor.length > 0
+        ? response.cursor
+        : null;
+
+    if (!nextCursor) {
+      paginationComplete = true;
+      cursor = null;
+      break;
+    }
+
+    if (seenCursors.has(nextCursor)) {
+      console.error(
+        "[Morpho] Repeated pagination cursor detected."
+      );
+
+      cursor = nextCursor;
+      paginationComplete = false;
+      break;
+    }
+
+    seenCursors.add(nextCursor);
+    cursor = nextCursor;
+  }
+
+  if (pagesFetched >= MAX_MARKET_PAGES && cursor !== null) {
+    paginationComplete = false;
+  }
+
+  return {
+    records,
+    paginationComplete,
+    pagesFetched,
+    nextCursor: cursor,
+  };
+}
+
 export async function getBaseMorphoData(): Promise<MorphoBaseData> {
   tokenCache.clear();
 
-  const marketResponse = await fetchJson<
-    ApiResponse<MorphoMarketRecord[]> & {
-      cursor?: string | null;
-    }
-  >(
-    `${MORPHO_API}/blue/markets?chain_id=${BASE_CHAIN_ID}&listed=true&limit=1000`
-  );
+  const pagination = await fetchAllMarketRecords();
 
-  if (
-    !marketResponse.data ||
-    !Array.isArray(marketResponse.data)
-  ) {
-    throw new Error("Invalid Morpho markets response.");
-  }
-
-  const marketRecords = marketResponse.data.filter(
-    (market) =>
-      market.chain_id === BASE_CHAIN_ID &&
-      typeof market.market_id === "string" &&
-      typeof market.loan_token === "string" &&
-      typeof market.collateral_token === "string"
-  );
+  const marketRecords = pagination.records;
 
   if (marketRecords.length === 0) {
     throw new Error("No Base Morpho markets were returned.");
@@ -628,32 +720,35 @@ export async function getBaseMorphoData(): Promise<MorphoBaseData> {
     (market) => market.dataAvailable
   );
 
-  const totalSupplyUsd = markets.every(
-    (market) => market.supplyUsd !== null
-  )
-    ? markets.reduce(
-        (total, market) => total + (market.supplyUsd ?? 0),
-        0
-      )
-    : null;
+  const failedMarketCount =
+    markets.length - successfulMarkets.length;
 
-  const totalBorrowUsd = markets.every(
-    (market) => market.borrowUsd !== null
-  )
-    ? markets.reduce(
-        (total, market) => total + (market.borrowUsd ?? 0),
-        0
-      )
-    : null;
+  const totalSupplyUsd =
+    pagination.paginationComplete &&
+    markets.every((market) => market.supplyUsd !== null)
+      ? markets.reduce(
+          (total, market) => total + (market.supplyUsd ?? 0),
+          0
+        )
+      : null;
 
-  const totalLiquidityUsd = markets.every(
-    (market) => market.liquidityUsd !== null
-  )
-    ? markets.reduce(
-        (total, market) => total + (market.liquidityUsd ?? 0),
-        0
-      )
-    : null;
+  const totalBorrowUsd =
+    pagination.paginationComplete &&
+    markets.every((market) => market.borrowUsd !== null)
+      ? markets.reduce(
+          (total, market) => total + (market.borrowUsd ?? 0),
+          0
+        )
+      : null;
+
+  const totalLiquidityUsd =
+    pagination.paginationComplete &&
+    markets.every((market) => market.liquidityUsd !== null)
+      ? markets.reduce(
+          (total, market) => total + (market.liquidityUsd ?? 0),
+          0
+        )
+      : null;
 
   const weightedSupplyApy = calculateWeightedApy(
     markets,
@@ -671,18 +766,29 @@ export async function getBaseMorphoData(): Promise<MorphoBaseData> {
     network: "Base",
     chainId: BASE_CHAIN_ID,
     provider: "Morpho",
+
     marketCount: markets.length,
     successfulMarketCount: successfulMarkets.length,
-    failedMarketCount: markets.length - successfulMarkets.length,
+    failedMarketCount,
+
+    paginationComplete: pagination.paginationComplete,
+    pagesFetched: pagination.pagesFetched,
+    nextCursor: pagination.nextCursor,
+
     totalSupplyUsd,
     totalBorrowUsd,
     totalLiquidityUsd,
+
     weightedSupplyApy,
     weightedBorrowApy,
+
     source: `${MORPHO_API}/blue/markets`,
     fetchedAt: new Date().toISOString(),
+
     methodologyNote:
-      "USD values use Morpho token prices and verified token decimals. Zero-address collateral is displayed as No collateral. Missing token metadata never uses guessed decimals for amount calculations. Utilization is calculated as borrowed assets divided by supplied assets when both values are valid. Aggregate market values may overlap due to shared liquidity and must not be interpreted as unique capital. APY values are historical averages returned as decimal fractions. Weighted supply APY uses supply USD as its weight; weighted borrow APY uses borrow USD as its weight. Markets with missing APY or invalid USD weights are excluded from that period's weighted calculation. Negative and extreme APY values are preserved. APY outliers are counted when their absolute decimal value exceeds 1 (100%). Missing prices or market data are represented as null.",
+      "USD values use Morpho token prices and verified token decimals. Zero-address collateral is displayed as No collateral. Missing token metadata never uses guessed decimals for amount calculations. Utilization is calculated as borrowed assets divided by supplied assets when both values are valid. Aggregate market values may overlap due to shared liquidity and must not be interpreted as unique capital. APY values are historical averages returned as decimal fractions. Weighted supply APY uses supply USD as its weight; weighted borrow APY uses borrow USD as its weight. Markets with missing APY or invalid USD weights are excluded from that period's weighted calculation. Negative and extreme APY values are preserved. APY outliers are counted when their absolute decimal value exceeds 1 (100%). Missing prices or market data are represented as null. Aggregate USD totals are unavailable when market pagination is incomplete.",
+
     markets,
   };
 }
+

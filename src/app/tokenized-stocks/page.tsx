@@ -1,4 +1,5 @@
-﻿"use client";
+﻿
+"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -22,7 +23,6 @@ import {
   RefreshCw,
   Search,
   ShieldCheck,
-  TrendingDown,
   TrendingUp,
   Wallet,
 } from "lucide-react";
@@ -104,6 +104,47 @@ type StockTreemapTile = {
   height: number;
 };
 
+type StockQuoteResponse = {
+  success: boolean;
+  error?: string;
+  chain?: string;
+  chainId?: number;
+  side?: "buy" | "sell";
+  tokenIn?: string;
+  tokenOut?: string;
+  stockAddress?: string;
+  usdcAddress?: string;
+  input?: {
+    amount: string;
+    amountRaw: string;
+    decimals: number;
+  };
+  output?: {
+    amount: string;
+    amountRaw: string;
+    minimumAmount: string;
+    minimumAmountRaw: string;
+    decimals: number;
+  };
+  route?: {
+    protocol: string;
+    type: string;
+    fee: number;
+    poolAddress: string;
+    routerAddress: string;
+    quoterAddress?: string;
+    factoryAddress?: string;
+    gasEstimate: string;
+  };
+  slippageBps?: number;
+  slippagePercent?: string;
+  verifiedCoinbaseListing?: boolean;
+  verifiedBaseContracts?: boolean;
+  executionReady?: boolean;
+  warning?: string;
+  updatedAt?: string;
+};
+
 function formatDateTime(value: string | null | undefined) {
   if (!value) return null;
 
@@ -115,6 +156,7 @@ function formatDateTime(value: string | null | undefined) {
 
   return date.toLocaleString("en-US");
 }
+
 function formatUsd(value: number | null | undefined) {
   if (value === null || value === undefined || !Number.isFinite(value)) {
     return "Unavailable";
@@ -318,6 +360,9 @@ const balanceOfAbi = [
   },
 ] as const;
 
+const BASE_USDC_ADDRESS =
+  "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+
 export default function TokenizedStocksPage() {
   const [stocks, setStocks] = useState<Stock[]>([]);
   const [selectedAddress, setSelectedAddress] = useState("");
@@ -329,7 +374,12 @@ export default function TokenizedStocksPage() {
   const [hasMore, setHasMore] = useState(false);
   const [dexBatches, setDexBatches] =
     useState<StockApiResponse["dexBatches"] | null>(null);
+
   const [ticketTab, setTicketTab] = useState<"buy" | "sell" | "borrow">("buy");
+  const [orderAmount, setOrderAmount] = useState("");
+  const [quoteData, setQuoteData] = useState<StockQuoteResponse | null>(null);
+  const [quoteLoading, setQuoteLoading] = useState(false);
+  const [quoteError, setQuoteError] = useState("");
 
   const { address, isConnected, chainId } = useAccount();
   const { connectors, connect, isPending: isConnecting } = useConnect();
@@ -345,6 +395,93 @@ export default function TokenizedStocksPage() {
   const [walletScanCompletedAt, setWalletScanCompletedAt] = useState("");
   const [walletScanError, setWalletScanError] = useState("");
   const [walletScanDone, setWalletScanDone] = useState(false);
+
+  async function requestStockQuote() {
+    if (ticketTab === "borrow") {
+      setQuoteError("Borrow integration is not available.");
+      return;
+    }
+
+    if (!selectedStock) {
+      setQuoteError("Select a stock first.");
+      return;
+    }
+
+    if (!isConnected || !address) {
+      setQuoteError("Connect your wallet before requesting a quote.");
+      return;
+    }
+
+    if (chainId !== base.id) {
+      setQuoteError("Switch to Base Mainnet before requesting a quote.");
+      return;
+    }
+
+    if (
+      !orderAmount.trim() ||
+      !/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(orderAmount) ||
+      !Number.isFinite(Number(orderAmount)) ||
+      Number(orderAmount) <= 0
+    ) {
+      setQuoteError("Enter a valid positive amount.");
+      return;
+    }
+
+    setQuoteLoading(true);
+    setQuoteError("");
+    setQuoteData(null);
+
+    try {
+      const response = await fetch("/api/tokenized-stocks/quote", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        cache: "no-store",
+        body: JSON.stringify({
+          contractAddress: selectedStock.contract_address,
+          side: ticketTab,
+          amount: orderAmount,
+        }),
+      });
+
+      const data = (await response.json()) as StockQuoteResponse;
+
+      if (!response.ok || !data.success) {
+        throw new Error(data.error || "Unable to generate a stock quote.");
+      }
+
+      if (data.chainId !== base.id) {
+        throw new Error("The quote did not return Base Mainnet data.");
+      }
+
+      if (
+        data.stockAddress &&
+        data.stockAddress.toLowerCase() !==
+          selectedStock.contract_address.toLowerCase()
+      ) {
+        throw new Error("The returned quote asset does not match the selected stock.");
+      }
+
+      if (data.side && data.side !== ticketTab) {
+        throw new Error("The returned quote side does not match your order.");
+      }
+
+      if (!data.input || !data.output || !data.route) {
+        throw new Error("The quote response is incomplete.");
+      }
+
+      setQuoteData(data);
+    } catch (err) {
+      setQuoteError(
+        err instanceof Error
+          ? err.message
+          : "Unable to generate a stock quote."
+      );
+    } finally {
+      setQuoteLoading(false);
+    }
+  }
 
   async function scanWalletHoldings() {
     if (!address || !isConnected) {
@@ -493,6 +630,11 @@ export default function TokenizedStocksPage() {
     void loadStocks();
   }, []);
 
+  useEffect(() => {
+    setQuoteData(null);
+    setQuoteError("");
+  }, [selectedAddress, ticketTab]);
+
   const filteredStocks = useMemo(() => {
     const query = search.trim().toLowerCase();
 
@@ -581,6 +723,13 @@ export default function TokenizedStocksPage() {
     [stocksWithMarketCap]
   );
 
+  const quoteOutputSymbol =
+    ticketTab === "buy" ? selectedStock?.symbol || "STOCK" : "USDC";
+
+  const quoteFeePercent = quoteData?.route
+    ? (quoteData.route.fee / 10000).toFixed(2)
+    : null;
+
   return (
     <main className="min-h-screen bg-[#080b12] px-3 py-4 text-white sm:px-5 lg:px-7">
       <div className="mx-auto max-w-[1800px] space-y-4">
@@ -640,9 +789,7 @@ export default function TokenizedStocksPage() {
             <Panel
               title="Wallet Holdings Verification"
               subtitle="On-chain balanceOf verification for listed Base stock contracts"
-              action={
-                <ShieldCheck className="h-4 w-4 text-blue-400" />
-              }
+              action={<ShieldCheck className="h-4 w-4 text-blue-400" />}
             >
               <div className="space-y-3 p-3">
                 {!isConnected ? (
@@ -839,7 +986,7 @@ export default function TokenizedStocksPage() {
                     The API pagination limit was reached. Additional tokenized stocks may not be included in this dataset.
                   </div>
                 )}
-<Metric
+                <Metric
                   label="Stocks on Base"
                   value={loading && stocks.length === 0 ? "..." : listedCount.toString()}
                   detail="Coinbase API listings"
@@ -940,6 +1087,7 @@ export default function TokenizedStocksPage() {
                 })}
               </div>
             </Panel>
+
             <Panel title="Asset Explorer" subtitle="Search listed stock contracts">
               <div className="space-y-3 p-3">
                 <div className="relative">
@@ -1195,6 +1343,7 @@ export default function TokenizedStocksPage() {
                 </p>
               </div>
             </Panel>
+
             <Panel
               title="Market Coverage"
               subtitle="Data availability from connected sources"
@@ -1305,23 +1454,22 @@ export default function TokenizedStocksPage() {
                   </h3>
                   <ul className="mt-2 space-y-2 text-[10px] leading-5 text-zinc-400">
                     <li>
-                      â€¢ Contract identity is matched by address, not ticker
-                      alone.
+                      • Contract identity is matched by address, not ticker alone.
                     </li>
                     <li>
-                      â€¢ Missing market data is displayed as unavailable and is
+                      • Missing market data is displayed as unavailable and is
                       not estimated.
                     </li>
                     <li>
-                      â€¢ NAV is a reference value, not a guaranteed execution or
+                      • NAV is a reference value, not a guaranteed execution or
                       trading price.
                     </li>
                     <li>
-                      â€¢ A token listing does not confirm an active trading route
+                      • A token listing does not confirm an active trading route
                       or sufficient liquidity.
                     </li>
                     <li>
-                      â€¢ DEX liquidity does not establish collateral eligibility
+                      • DEX liquidity does not establish collateral eligibility
                       or lending availability.
                     </li>
                   </ul>
@@ -1334,7 +1482,7 @@ export default function TokenizedStocksPage() {
           <aside className="space-y-4">
             <Panel
               title="Trade & Collateral Ticket"
-              subtitle="Execution preview"
+              subtitle="Base Mainnet on-chain quote preview"
               action={<Lock className="h-4 w-4 text-zinc-500" />}
             >
               <div className="grid grid-cols-3 gap-1 border-b border-white/[0.06] p-2">
@@ -1342,7 +1490,12 @@ export default function TokenizedStocksPage() {
                   <button
                     key={tab}
                     type="button"
-                    onClick={() => setTicketTab(tab)}
+                    onClick={() => {
+                      setTicketTab(tab);
+                      setOrderAmount("");
+                      setQuoteData(null);
+                      setQuoteError("");
+                    }}
                     className={`rounded-md px-2 py-2 text-[11px] font-medium capitalize transition ${
                       ticketTab === tab
                         ? "bg-blue-500/15 text-blue-300"
@@ -1385,66 +1538,204 @@ export default function TokenizedStocksPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="mb-2 block text-[10px] uppercase tracking-wider text-zinc-500">
-                    {ticketTab === "borrow" ? "Collateral amount" : "Order amount"}
-                  </label>
-                  <div className="rounded-lg border border-white/[0.08] bg-[#0b111b] p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xl font-semibold text-zinc-400">
-                        0.00
-                      </span>
-                      <span className="rounded-md bg-white/[0.06] px-2 py-1 text-[10px] text-zinc-400">
-                        {ticketTab === "borrow" ? "USDC" : "USD"}
-                      </span>
+                {ticketTab === "borrow" ? (
+                  <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.05] p-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+                      <Lock className="h-4 w-4" />
+                      Borrow unavailable
                     </div>
-                    <p className="mt-2 text-[10px] text-zinc-600">
-                      Input disabled until execution route is integrated
+                    <p className="mt-2 text-[10px] leading-5 text-zinc-400">
+                      Verified tokenized stock collateral eligibility,
+                      protocol risk parameters and lending routes are not yet
+                      integrated. Borrowing remains disabled.
                     </p>
                   </div>
-                </div>
+                ) : (
+                  <>
+                    <div>
+                      <label className="mb-2 block text-[10px] uppercase tracking-wider text-zinc-500">
+                        {ticketTab === "buy"
+                          ? "USDC amount to spend"
+                          : "Stock amount to sell"}
+                      </label>
+                      <div className="rounded-lg border border-white/[0.08] bg-[#0b111b] p-3">
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="number"
+                            min="0"
+                            step="any"
+                            value={orderAmount}
+                            onChange={(event) => {
+                              setOrderAmount(event.target.value);
+                              setQuoteData(null);
+                              setQuoteError("");
+                            }}
+                            placeholder="0.00"
+                            className="min-w-0 flex-1 bg-transparent text-xl font-semibold text-white outline-none placeholder:text-zinc-600"
+                          />
+                          <span className="shrink-0 rounded-md bg-white/[0.06] px-2 py-1 text-[10px] text-zinc-400">
+                            {ticketTab === "buy"
+                              ? "USDC"
+                              : selectedStock?.symbol || "STOCK"}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-[10px] text-zinc-600">
+                          {ticketTab === "buy"
+                            ? "Enter the amount of USDC you want to spend."
+                            : "Enter the stock token amount you want to sell."}
+                        </p>
+                      </div>
+                    </div>
 
-                <div className="space-y-2 rounded-lg border border-white/[0.06] bg-[#0b111b] p-3">
-                  <div className="flex justify-between gap-2 text-[11px]">
-                    <span className="text-zinc-500">Market price</span>
-                    <span className="text-zinc-300">
-                      {formatUsd(selectedStock?.market_data?.price_usd)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-[11px]">
-                    <span className="text-zinc-500">Estimated receive</span>
-                    <span className="text-zinc-500">Unavailable</span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-[11px]">
-                    <span className="text-zinc-500">Slippage</span>
-                    <span className="text-zinc-500">Not configured</span>
-                  </div>
-                  <div className="flex justify-between gap-2 text-[11px]">
-                    <span className="text-zinc-500">Route</span>
-                    <span className="text-zinc-500">Not connected</span>
-                  </div>
-                </div>
+                    <div className="space-y-2 rounded-lg border border-white/[0.06] bg-[#0b111b] p-3">
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">Market reference price</span>
+                        <span className="text-zinc-300">
+                          {formatUsd(selectedStock?.market_data?.price_usd)}
+                        </span>
+                      </div>
 
-                <button
-                  type="button"
-                  disabled
-                  className="flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-lg border border-white/[0.07] bg-white/[0.04] px-4 py-3 text-xs font-semibold text-zinc-500"
-                >
-                  <Lock className="h-3.5 w-3.5" />
-                  {ticketTab === "buy"
-                    ? "Buy unavailable"
-                    : ticketTab === "sell"
-                      ? "Sell unavailable"
-                      : "Borrow unavailable"}
-                </button>
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">Estimated receive</span>
+                        <span className="font-medium text-emerald-300">
+                          {quoteData?.output
+                            ? `${quoteData.output.amount} ${quoteOutputSymbol}`
+                            : "Unavailable"}
+                        </span>
+                      </div>
 
-                <p className="text-[10px] leading-5 text-zinc-600">
-                  Trading and borrowing are disabled. No wallet transaction,
-                  swap quote, collateral route or lending integration is
-                  currently connected to this ticket.
-                </p>
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">Minimum receive</span>
+                        <span className="text-zinc-300">
+                          {quoteData?.output
+                            ? `${quoteData.output.minimumAmount} ${quoteOutputSymbol}`
+                            : "Unavailable"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">Slippage tolerance</span>
+                        <span className="text-zinc-300">
+                          {quoteData?.slippagePercent
+                            ? `${quoteData.slippagePercent}%`
+                            : "Not quoted"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">Route</span>
+                        <span className="text-zinc-300">
+                          {quoteData?.route?.protocol || "Not available"}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between gap-2 text-[11px]">
+                        <span className="text-zinc-500">Pool fee tier</span>
+                        <span className="text-zinc-300">
+                          {quoteFeePercent ? `${quoteFeePercent}%` : "Unavailable"}
+                        </span>
+                      </div>
+
+                      {quoteData?.route?.poolAddress && (
+                        <div className="border-t border-white/[0.06] pt-2">
+                          <p className="text-[10px] text-zinc-500">
+                            Uniswap V3 pool
+                          </p>
+                          <a
+                            href={`https://basescan.org/address/${quoteData.route.poolAddress}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 break-all text-[10px] text-blue-400 hover:text-blue-300"
+                          >
+                            {shortenAddress(quoteData.route.poolAddress)}
+                            <ExternalLink className="h-3 w-3 shrink-0" />
+                          </a>
+                        </div>
+                      )}
+                    </div>
+
+                    {quoteError && (
+                      <div className="rounded-lg border border-red-500/20 bg-red-500/[0.06] p-3 text-[10px] leading-5 text-red-300">
+                        {quoteError}
+                      </div>
+                    )}
+
+                    {quoteData?.warning && (
+                      <div className="rounded-lg border border-amber-500/20 bg-amber-500/[0.05] p-3">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold text-amber-300">
+                          <Info className="h-3.5 w-3.5" />
+                          Quote warning
+                        </div>
+                        <p className="mt-2 text-[10px] leading-5 text-zinc-400">
+                          {quoteData.warning}
+                        </p>
+                      </div>
+                    )}
+
+                    {!isConnected && (
+                      <p className="text-[10px] text-amber-300">
+                        Connect your wallet to request a quote.
+                      </p>
+                    )}
+
+                    {isConnected && chainId !== base.id && (
+                      <p className="text-[10px] text-amber-300">
+                        Switch your wallet to Base Mainnet.
+                      </p>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => void requestStockQuote()}
+                      disabled={
+                        quoteLoading ||
+                        !selectedStock ||
+                        !isConnected ||
+                        chainId !== base.id ||
+                        !orderAmount.trim()
+                      }
+                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-blue-500/25 bg-blue-500/[0.12] px-4 py-3 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/[0.18] disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <RefreshCw
+                        className={`h-3.5 w-3.5 ${quoteLoading ? "animate-spin" : ""}`}
+                      />
+                      {quoteLoading
+                        ? "Getting on-chain quote..."
+                        : ticketTab === "buy"
+                          ? "Get Buy Quote"
+                          : "Get Sell Quote"}
+                    </button>
+
+                    {quoteData && (
+                      <div className="rounded-lg border border-emerald-500/15 bg-emerald-500/[0.04] p-3">
+                        <div className="flex items-center gap-2 text-[10px] font-semibold text-emerald-300">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          On-chain quote received
+                        </div>
+                        <p className="mt-2 text-[10px] leading-5 text-zinc-400">
+                          Quote preview only. No token approval, wallet
+                          signature or transaction has been requested.
+                        </p>
+                        <div className="mt-3 space-y-1 text-[10px] text-zinc-500">
+                          <p>
+                            Coinbase listing verified:{" "}
+                            {quoteData.verifiedCoinbaseListing ? "Yes" : "Not confirmed"}
+                          </p>
+                          <p>
+                            Base contracts verified:{" "}
+                            {quoteData.verifiedBaseContracts ? "Yes" : "Not confirmed"}
+                          </p>
+                          <p>
+                            Execution enabled: No
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
             </Panel>
+
             <Panel
               title="Selected Asset"
               subtitle="Contract and market details"
@@ -1669,4 +1960,3 @@ export default function TokenizedStocksPage() {
     </main>
   );
 }
-

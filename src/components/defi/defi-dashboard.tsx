@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -32,6 +32,8 @@ import {
   Pie,
   Cell,
 } from "recharts";
+import { CapitalIntelligence } from "./capital-intelligence";
+import { HistoricalIntelligence } from "./historical-intelligence";
 
 type LendingProtocol = {
   name: string;
@@ -111,6 +113,7 @@ type MorphoData = {
   source: string;
   fetchedAt: string;
   methodologyNote: string;
+  paginationComplete?: boolean;
   markets: MorphoMarket[];
 };
 
@@ -408,7 +411,7 @@ function MarketDetail({
           </h3>
 
           <p className="mt-2 text-xs text-zinc-500">
-            Morpho Blue · Base Mainnet · Chain ID {market.chainId}
+            Morpho Blue â”¬â•– Base Mainnet â”¬â•– Chain ID {market.chainId}
           </p>
         </div>
 
@@ -1131,7 +1134,7 @@ export function DefiDashboard() {
 
                     <p className="mt-1 text-xs text-zinc-500">
                       {morphoData.successfulMarketCount} successful markets
-                      {" · "}
+                      {" â”¬â•– "}
                       {morphoData.failedMarketCount} failed markets
                     </p>
                   </div>
@@ -1298,7 +1301,7 @@ export function DefiDashboard() {
                   <div className="mt-5 flex flex-col items-center justify-between gap-4 border-t border-white/[0.06] pt-5 sm:flex-row">
                     <p className="text-sm text-zinc-500">
                       Page {safeMorphoPage} of {morphoTotalPages}
-                      {" · "}
+                      {" â”¬â•– "}
                       {filteredMorphoMarkets.length} markets
                     </p>
 
@@ -1334,8 +1337,8 @@ export function DefiDashboard() {
 
             <div className="mt-5 border-t border-white/[0.06] pt-4 text-xs leading-5 text-zinc-500">
               <p>
-                Provider: {morphoData.provider} · Network:{" "}
-                {morphoData.network} · Last updated:{" "}
+                Provider: {morphoData.provider} â”¬â•– Network:{" "}
+                {morphoData.network} â”¬â•– Last updated:{" "}
                 {formatDate(morphoData.fetchedAt)}
               </p>
 
@@ -1366,6 +1369,15 @@ export function DefiDashboard() {
           </p>
         )}
       </section>
+
+      {morphoData && (
+        <CapitalIntelligence
+          markets={morphoData.markets}
+          paginationComplete={morphoData.paginationComplete ?? false}
+        />
+      )}
+
+            <HistoricalIntelligence />
 
       <section className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-2">
@@ -1762,3 +1774,5 @@ function MetricCard({
     </div>
   );
 }
+
+

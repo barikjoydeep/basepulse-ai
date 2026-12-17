@@ -1,4 +1,3 @@
-﻿
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,25 +6,20 @@ import {
   Activity,
   ArrowDownUp,
   ArrowUpRight,
-  Bell,
   BrainCircuit,
   ChartNoAxesCombined,
-  ChartCandlestick,
   CircleDollarSign,
-  Compass,
-  FileSearch,
-  Globe,
-  LayoutDashboard,
   ShieldCheck,
   Wallet,
-  Zap,
+  Sparkles,
+  RadioTower,
+  Orbit,
 } from "lucide-react";
 
 import { useAccount, useBalance } from "wagmi";
 import { base } from "wagmi/chains";
 import { formatUnits } from "viem";
 
-import ConnectWallet from "@/components/wallet/connect-wallet";
 import TokenHoldings from "@/components/portfolio/token-holdings";
 import AssetExplorer from "@/components/assets/asset-explorer";
 import { ResearchAgent } from "@/components/research/research-agent";
@@ -235,15 +229,6 @@ type MoonwellPositionsResponse = {
   error?: string;
   details?: string;
 };
-
-const navigation = [
-  { label: "Overview", icon: LayoutDashboard, active: true, target: "#overview" },
-  { label: "Portfolio", icon: ChartNoAxesCombined, target: "#portfolio" },
-  { label: "Research", icon: FileSearch, target: "#research" },
-  { label: "Asset Explorer", icon: Compass, target: "#assets" },
-  { label: "DeFi Intelligence", icon: CircleDollarSign, target: "/defi-intelligence" },
-  { label: "Tokenized Stocks", icon: ChartCandlestick, target: "/tokenized-stocks" },
-];
 
 const features = [
   {
@@ -937,139 +922,82 @@ export default function Home() {
         : "Morpho Blue + Aave V3 + Compound V3 + Moonwell";
 
   return (
-    <main className="min-h-screen bg-[#08090d] text-white">
-      <div className="flex min-h-screen">
-        <aside className="hidden w-64 shrink-0 border-r border-white/[0.07] bg-[#0b0c11] px-5 py-7 lg:flex lg:flex-col">
-          <a href="#overview" className="mb-10 flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1652f0]">
-              <Zap className="h-5 w-5 text-white" />
-            </div>
+    <main className="relative min-h-screen overflow-hidden bg-[#060914] text-slate-100 selection:bg-cyan-400/25">
+      <div aria-hidden="true" className="pointer-events-none fixed inset-0 -z-0 bg-[radial-gradient(ellipse_at_15%_0%,rgba(37,99,235,0.13),transparent_34%),radial-gradient(ellipse_at_85%_35%,rgba(6,182,212,0.08),transparent_30%)]" />
+      <div className="relative z-10 min-h-screen">
 
-            <div>
-              <div className="text-lg font-bold tracking-tight">
-                BasePulse
-              </div>
-              <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-500">
-                Intelligence
-              </div>
-            </div>
-          </a>
 
-          <div className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-zinc-600">
-            Workspace
-          </div>
+        <section className="min-w-0 bg-[linear-gradient(180deg,rgba(12,20,38,0.35),transparent_360px)]">
 
-          <nav className="space-y-1">
-            {navigation.map((item) => {
-              const Icon = item.icon;
 
-              return (
-                <a
-                  key={item.label}
-                  href={item.target}
-                  className={`flex items-center gap-3 rounded-xl px-3 py-3 text-sm transition ${
-                    item.active
-                      ? "bg-[#1652f0]/15 font-medium text-blue-400"
-                      : "text-zinc-400 hover:bg-white/[0.04] hover:text-white"
-                  }`}
-                >
-                  <Icon className="h-[18px] w-[18px]" />
-                  {item.label}
-                </a>
-              );
-            })}
-          </nav>
 
-          <div className="mt-auto rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4">
-            <div className="mb-3 flex items-center gap-2 text-xs font-medium text-zinc-300">
-              <Globe className="h-4 w-4 text-blue-400" />
-              Network Status
-            </div>
 
-            <div className="flex items-center gap-2 text-xs text-zinc-400">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  isConnected && isBaseMainnet
-                    ? "bg-emerald-400"
-                    : "bg-zinc-600"
-                }`}
-              />
-              {isConnected
-                ? chain?.name || "Unknown Network"
-                : "Wallet not connected"}
-            </div>
-
-            <div className="mt-2 text-[11px] text-zinc-600">
-              Base Mainnet | Chain ID 8453
-            </div>
-          </div>
-        </aside>
-
-        <section className="min-w-0 flex-1">
-          <header className="sticky top-0 z-10 flex h-[76px] items-center justify-between border-b border-white/[0.07] bg-[#08090d]/90 px-5 backdrop-blur-xl md:px-9">
-            <div>
-              <div className="text-sm font-semibold text-white">
-                Dashboard
-              </div>
-              <div className="mt-1 text-xs text-zinc-500">
-                Your financial intelligence workspace
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                aria-label="Notifications"
-                className="rounded-xl border border-white/10 p-2.5 text-zinc-400 hover:text-white"
-              >
-                <Bell className="h-4 w-4" />
-              </button>
-
-              <ConnectWallet />
-            </div>
-          </header>
-
-          <div className="mx-auto max-w-[1500px] space-y-8 p-5 md:p-9">
+          <div className="w-full max-w-none space-y-9 px-4 py-6 sm:px-6 md:px-8 xl:px-10 2xl:px-12">
             <section
               id="overview"
-              className="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-[#10204b] via-[#10162c] to-[#101116] p-7 md:p-10"
+              className="group relative isolate overflow-hidden rounded-[30px] border border-blue-400/20 bg-[radial-gradient(ellipse_at_78%_18%,rgba(34,211,238,0.18),transparent_28%),radial-gradient(ellipse_at_18%_0%,rgba(59,130,246,0.30),transparent_42%),linear-gradient(125deg,#101d39_0%,#0b1428_52%,#090f1d_100%)] p-7 shadow-[0_28px_100px_rgba(0,0,0,0.38)] ring-1 ring-white/[0.04] md:p-11 xl:p-14"
             >
-              <div className="pointer-events-none absolute -right-20 -top-32 h-80 w-80 rounded-full bg-blue-600/20 blur-[100px]" />
+              <div className="pointer-events-none absolute -right-24 -top-36 h-[520px] w-[520px] rounded-full border border-cyan-300/10 bg-blue-500/[0.06] shadow-[0_0_120px_rgba(37,99,235,0.18)]" />
+              <div className="pointer-events-none absolute right-[8%] top-[12%] h-64 w-64 rounded-full border border-blue-300/15" />
+              <div className="pointer-events-none absolute right-[13%] top-[20%] h-44 w-44 rounded-full border border-cyan-300/15" />
 
-              <div className="relative max-w-2xl">
-                <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-blue-400/20 bg-blue-400/10 px-3 py-1.5 text-xs font-medium text-blue-300">
-                  <Zap className="h-3.5 w-3.5" />
-                  Built for the Base ecosystem
+              <div className="relative grid items-center gap-10 xl:grid-cols-[1.25fr_0.75fr]">
+              <div className="max-w-3xl">
+                <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-cyan-300/20 bg-cyan-300/[0.08] px-3.5 py-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-cyan-200">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Onchain intelligence · Base Mainnet
                 </div>
 
-                <h1 className="text-3xl font-bold leading-tight tracking-tight md:text-5xl">
+                <h1 className="text-4xl font-bold leading-[1.06] tracking-[-0.045em] text-white md:text-6xl 2xl:text-7xl">
                   Understand your assets.
-                  <span className="block text-blue-400">
+                  <span className="mt-2 block bg-gradient-to-r from-blue-300 via-cyan-300 to-blue-400 bg-clip-text text-transparent">
                     Think beyond the market.
                   </span>
                 </h1>
 
-                <p className="mt-4 max-w-xl text-sm leading-7 text-zinc-400 md:text-base">
+                <p className="mt-6 max-w-2xl text-sm leading-7 text-slate-300/75 md:text-base md:leading-8">
                   One intelligence platform for onchain portfolios, verified
                   financial research, tokenized assets and DeFi analytics.
                 </p>
 
-                <div className="mt-7 flex flex-wrap gap-3">
+                <div className="mt-8 flex flex-wrap gap-3">
                   <a
-                    href="#portfolio"
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1652f0] px-5 py-3 text-sm font-semibold text-white hover:bg-blue-600"
+                    href="/portfolio"
+                    className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-blue-500 px-5 py-3.5 text-sm font-semibold text-white shadow-[0_10px_30px_rgba(37,99,235,0.3)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_36px_rgba(37,99,235,0.4)]"
                   >
                     Explore Dashboard
                     <ArrowUpRight className="h-4 w-4" />
                   </a>
 
                   <a
-                    href="#research"
-                    className="rounded-xl border border-white/15 px-5 py-3 text-sm font-medium text-zinc-200 hover:bg-white/5"
+                    href="/research"
+                    className="rounded-xl border border-white/15 bg-white/[0.035] px-5 py-3.5 text-sm font-medium text-zinc-200 transition hover:border-cyan-300/30 hover:bg-white/[0.07]"
                   >
                     Explore AI Research
                   </a>
                 </div>
+              </div>
+              <div className="relative hidden xl:block">
+                <div className="relative mx-auto max-w-[390px] rounded-[28px] border border-white/10 bg-[#07101f]/75 p-5 shadow-[0_30px_90px_rgba(0,0,0,0.4)] backdrop-blur-xl">
+                  <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-slate-200"><RadioTower className="h-4 w-4 text-cyan-300" /> BASE NETWORK</div>
+                    <span className="flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> MAINNET</span>
+                  </div>
+                  <div className="relative flex h-44 items-center justify-center overflow-hidden">
+                    <div className="absolute h-36 w-36 rounded-full border border-blue-400/20" />
+                    <div className="absolute h-28 w-28 rounded-full border border-cyan-300/25" />
+                    <div className="absolute h-20 w-20 rounded-full bg-gradient-to-br from-blue-400/25 to-cyan-300/10 shadow-[0_0_60px_rgba(34,211,238,0.2)]" />
+                    <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl border border-cyan-200/20 bg-gradient-to-br from-blue-500 to-indigo-700 shadow-[0_0_40px_rgba(59,130,246,0.45)]"><Orbit className="h-7 w-7 text-white" /></div>
+                    <span className="absolute left-7 top-8 h-2 w-2 rounded-full bg-cyan-300 shadow-[0_0_15px_rgba(103,232,249,0.8)]" />
+                    <span className="absolute bottom-8 right-10 h-1.5 w-1.5 rounded-full bg-blue-300" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.035] p-3.5"><p className="text-[10px] uppercase tracking-wider text-slate-500">Network</p><p className="mt-1.5 text-sm font-semibold text-white">Base · 8453</p></div>
+                    <div className="rounded-2xl border border-white/[0.07] bg-white/[0.035] p-3.5"><p className="text-[10px] uppercase tracking-wider text-slate-500">ETH price</p><p className="mt-1.5 text-sm font-semibold text-white">{ethPrice !== null ? formatUsd(ethPrice) : "Awaiting feed"}</p></div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between rounded-2xl border border-blue-400/15 bg-blue-500/[0.08] px-4 py-3"><span className="text-xs text-slate-400">Wallet connection</span><span className="text-xs font-semibold text-cyan-200">{isConnected && isBaseMainnet ? "Connected to Base" : isConnected ? "Switch network" : "Not connected"}</span></div>
+                </div>
+              </div>
               </div>
             </section>
 
@@ -1080,7 +1008,7 @@ export default function Home() {
               />
 
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-2xl border border-blue-500/20 bg-gradient-to-br from-[#111b38] to-[#101116] p-5">
+                <div className="group relative overflow-hidden rounded-2xl border border-blue-400/25 bg-[radial-gradient(ellipse_at_top_right,rgba(34,211,238,0.13),transparent_45%),linear-gradient(145deg,rgba(30,64,175,0.28),rgba(13,20,34,0.98)_65%)] p-6 shadow-[0_18px_50px_rgba(0,0,0,0.24)] transition duration-300 hover:-translate-y-1 hover:border-cyan-300/35">
                   <div className="flex items-center justify-between">
                     <span className="text-xs text-zinc-400">
                       Base ETH Balance
@@ -1105,7 +1033,7 @@ export default function Home() {
                   </div>
 
                   <div className="mt-2 flex items-center justify-between gap-2">
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-slate-500">
                       {isFetching && !isLoading
                         ? "Updating balance..."
                         : balanceStatus}
@@ -1159,7 +1087,7 @@ export default function Home() {
                   return (
                     <div
                       key={metric.label}
-                      className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5"
+                      className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-zinc-500">
@@ -1209,7 +1137,7 @@ export default function Home() {
               />
 
               {!isConnected || !isBaseMainnet ? (
-                <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                   <p className="text-sm text-zinc-400">
                     {!isConnected
                       ? "Connect your wallet to inspect DeFi positions."
@@ -1229,7 +1157,7 @@ export default function Home() {
                     </div>
 
                     {defiPositionsLoading && defiPositions.length === 0 ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm text-zinc-400">
                           Loading Morpho positions...
                         </p>
@@ -1241,7 +1169,7 @@ export default function Home() {
                         </p>
                       </div>
                     ) : defiPositions.length === 0 ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm font-medium text-white">
                           No Morpho Blue positions detected
                         </p>
@@ -1254,7 +1182,7 @@ export default function Home() {
                         {defiPositions.map((position, index) => (
                           <div
                             key={`${position.market_id}-${index}`}
-                            className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5"
+                            className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-3">
                               <div>
@@ -1275,7 +1203,7 @@ export default function Home() {
                             </div>
 
                             <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                              <div className="rounded-xl bg-white/[0.025] p-4">
+                              <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                 <p className="text-xs text-zinc-500">
                                   Supplied
                                 </p>
@@ -1288,7 +1216,7 @@ export default function Home() {
                                 </p>
                               </div>
 
-                              <div className="rounded-xl bg-white/[0.025] p-4">
+                              <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                 <p className="text-xs text-zinc-500">
                                   Borrowed
                                 </p>
@@ -1301,7 +1229,7 @@ export default function Home() {
                                 </p>
                               </div>
 
-                              <div className="rounded-xl bg-white/[0.025] p-4">
+                              <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                 <p className="text-xs text-zinc-500">
                                   Collateral
                                 </p>
@@ -1369,7 +1297,7 @@ export default function Home() {
                     {aaveLoading &&
                     aaveSupplies.length === 0 &&
                     aaveBorrows.length === 0 ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm text-zinc-400">
                           Loading Aave positions...
                         </p>
@@ -1382,7 +1310,7 @@ export default function Home() {
                       </div>
                     ) : aaveSupplies.length === 0 &&
                       aaveBorrows.length === 0 ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm font-medium text-white">
                           No Aave V3 positions detected
                         </p>
@@ -1402,7 +1330,7 @@ export default function Home() {
                               {aaveSupplies.map((position, index) => (
                                 <div
                                   key={`aave-supply-${position.currency?.address || position.currency?.symbol || index}`}
-                                  className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5"
+                                  className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div>
@@ -1420,7 +1348,7 @@ export default function Home() {
                                   </div>
 
                                   <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                                    <div className="rounded-xl bg-white/[0.025] p-4">
+                                    <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                       <p className="text-xs text-zinc-500">
                                         Supplied Amount
                                       </p>
@@ -1429,7 +1357,7 @@ export default function Home() {
                                       </p>
                                     </div>
 
-                                    <div className="rounded-xl bg-white/[0.025] p-4">
+                                    <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                       <p className="text-xs text-zinc-500">
                                         USD Value
                                       </p>
@@ -1438,7 +1366,7 @@ export default function Home() {
                                       </p>
                                     </div>
 
-                                    <div className="rounded-xl bg-white/[0.025] p-4">
+                                    <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                       <p className="text-xs text-zinc-500">
                                         Supply APY
                                       </p>
@@ -1480,7 +1408,7 @@ export default function Home() {
                               {aaveBorrows.map((position, index) => (
                                 <div
                                   key={`aave-borrow-${position.currency?.address || position.currency?.symbol || index}`}
-                                  className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5"
+                                  className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
                                 >
                                   <div className="flex flex-wrap items-center justify-between gap-3">
                                     <div>
@@ -1498,7 +1426,7 @@ export default function Home() {
                                   </div>
 
                                   <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                                    <div className="rounded-xl bg-white/[0.025] p-4">
+                                    <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                       <p className="text-xs text-zinc-500">
                                         Borrowed Amount
                                       </p>
@@ -1507,7 +1435,7 @@ export default function Home() {
                                       </p>
                                     </div>
 
-                                    <div className="rounded-xl bg-white/[0.025] p-4">
+                                    <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                       <p className="text-xs text-zinc-500">
                                         USD Value
                                       </p>
@@ -1516,7 +1444,7 @@ export default function Home() {
                                       </p>
                                     </div>
 
-                                    <div className="rounded-xl bg-white/[0.025] p-4">
+                                    <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                       <p className="text-xs text-zinc-500">
                                         Borrow APY
                                       </p>
@@ -1553,7 +1481,7 @@ export default function Home() {
                     </div>
 
                     {compoundLoading && !compoundData ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm text-zinc-400">
                           Loading Compound positions...
                         </p>
@@ -1565,7 +1493,7 @@ export default function Home() {
                         </p>
                       </div>
                     ) : !compoundData || compoundPositionCount === 0 ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm font-medium text-white">
                           No Compound V3 positions detected
                         </p>
@@ -1575,7 +1503,7 @@ export default function Home() {
                       </div>
                     ) : (
                       <div className="space-y-4">
-                        <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5">
+                        <div className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]">
                           <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
                               <p className="text-sm font-semibold text-white">
@@ -1592,7 +1520,7 @@ export default function Home() {
                           </div>
 
                           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                            <div className="rounded-xl bg-white/[0.025] p-4">
+                            <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                               <p className="text-xs text-zinc-500">
                                 Supplied Amount
                               </p>
@@ -1609,7 +1537,7 @@ export default function Home() {
                               </p>
                             </div>
 
-                            <div className="rounded-xl bg-white/[0.025] p-4">
+                            <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                               <p className="text-xs text-zinc-500">
                                 Borrowed Amount
                               </p>
@@ -1627,7 +1555,7 @@ export default function Home() {
                             </div>
                           </div>
 
-                          <div className="mt-3 rounded-xl bg-white/[0.025] p-4">
+                          <div className="mt-3 rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                             <p className="text-xs text-zinc-500">
                               Compound Oracle Price
                             </p>
@@ -1677,7 +1605,7 @@ export default function Home() {
                                 {compoundData.collaterals.map((collateral) => (
                                   <div
                                     key={collateral.tokenAddress}
-                                    className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5"
+                                    className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
                                   >
                                     <div className="flex flex-wrap items-center justify-between gap-3">
                                       <p className="text-sm font-semibold text-white">
@@ -1690,7 +1618,7 @@ export default function Home() {
                                     </div>
 
                                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                                      <div className="rounded-xl bg-white/[0.025] p-4">
+                                      <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                         <p className="text-xs text-zinc-500">
                                           Collateral Amount
                                         </p>
@@ -1700,7 +1628,7 @@ export default function Home() {
                                         </p>
                                       </div>
 
-                                      <div className="rounded-xl bg-white/[0.025] p-4">
+                                      <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                         <p className="text-xs text-zinc-500">
                                           USD Value
                                         </p>
@@ -1748,7 +1676,7 @@ export default function Home() {
                     </div>
 
                     {moonwellLoading && !moonwellData ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm text-zinc-400">
                           Loading Moonwell positions...
                         </p>
@@ -1760,7 +1688,7 @@ export default function Home() {
                         </p>
                       </div>
                     ) : !moonwellData ? (
-                      <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                      <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                         <p className="text-sm text-zinc-400">
                           Moonwell data is not available.
                         </p>
@@ -1768,7 +1696,7 @@ export default function Home() {
                     ) : (
                       <div className="space-y-4">
                         {(moonwellData.positions ?? []).length === 0 ? (
-                          <div className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6">
+                          <div className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6">
                             <p className="text-sm font-medium text-white">
                               No Moonwell positions detected
                             </p>
@@ -1782,7 +1710,7 @@ export default function Home() {
                             {(moonwellData.positions ?? []).map((position) => (
                               <div
                                 key={position.marketAddress}
-                                className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5"
+                                className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)]"
                               >
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                   <div>
@@ -1816,7 +1744,7 @@ export default function Home() {
                                 </div>
 
                                 <div className="mt-5 grid gap-3 sm:grid-cols-2">
-                                  <div className="rounded-xl bg-white/[0.025] p-4">
+                                  <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                     <p className="text-xs text-zinc-500">
                                       Supplied Amount
                                     </p>
@@ -1831,7 +1759,7 @@ export default function Home() {
                                     </p>
                                   </div>
 
-                                  <div className="rounded-xl bg-white/[0.025] p-4">
+                                  <div className="rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                     <p className="text-xs text-zinc-500">
                                       Borrowed Amount
                                     </p>
@@ -1847,7 +1775,7 @@ export default function Home() {
                                   </div>
                                 </div>
 
-                                <div className="mt-3 rounded-xl bg-white/[0.025] p-4">
+                                <div className="mt-3 rounded-xl border border-slate-800/70 bg-[#111b2b] p-4">
                                   <p className="text-xs text-zinc-500">
                                     Moonwell Oracle Price
                                   </p>
@@ -1929,7 +1857,7 @@ export default function Home() {
             <TokenHoldings onValuationChange={setTokenUsdValue} />
 
             <div className="grid gap-6 xl:grid-cols-5">
-              <section className="rounded-2xl border border-white/[0.07] bg-[#101116] p-6 xl:col-span-3">
+              <section className="rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6 xl:col-span-3">
                 <SectionHeading
                   title="Portfolio Performance"
                   description="Historical portfolio value and allocation."
@@ -1969,7 +1897,7 @@ export default function Home() {
                   return (
                     <div
                       key={feature.title}
-                      className="rounded-2xl border border-white/[0.07] bg-[#101116] p-5 transition hover:border-blue-500/30"
+                      className="rounded-2xl border border-white/[0.07] bg-[linear-gradient(145deg,rgba(19,31,53,0.92),rgba(10,16,29,0.98))] shadow-[0_16px_45px_rgba(0,0,0,0.2)] p-5 transition duration-300 hover:-translate-y-1 hover:border-blue-400/25 hover:shadow-[0_20px_55px_rgba(0,0,0,0.28)] transition hover:border-blue-500/30"
                     >
                       <div className="mb-4 inline-flex rounded-xl bg-blue-500/10 p-3">
                         <Icon className="h-5 w-5 text-blue-400" />
@@ -1990,7 +1918,7 @@ export default function Home() {
 
             <section
               id="defi"
-              className="flex flex-col justify-between gap-4 rounded-2xl border border-white/[0.07] bg-[#101116] p-6 md:flex-row md:items-center"
+              className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800/80 bg-[#0d1422] shadow-[0_12px_35px_rgba(0,0,0,0.16)] p-6 md:flex-row md:items-center"
             >
               <div>
                 <h2 className="font-semibold">
@@ -2009,7 +1937,7 @@ export default function Home() {
               </div>
             </section>
 
-            <footer className="flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-5 text-xs text-zinc-600 sm:flex-row">
+            <footer className="flex flex-col justify-between gap-2 border-t border-white/[0.07] pt-6 text-xs text-slate-500 sm:flex-row">
               <span>BasePulse AI (C) 2026</span>
               <span>Financial intelligence for the Base ecosystem</span>
             </footer>
@@ -2019,5 +1947,4 @@ export default function Home() {
     </main>
   );
 }
-
 

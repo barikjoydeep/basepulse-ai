@@ -11,11 +11,18 @@ import { base } from "viem/chains";
 const MOONWELL_COMPTROLLER =
   "0xfBb21d0380beE3312B33c4353c8936a0F13EF26C" as const;
 
+const RPC_URL =
+  process.env.BASE_RPC_URL || "https://mainnet.base.org";
+
+const MAX_RETRIES = 4;
+const RETRY_BASE_DELAY_MS = 700;
+const MARKET_CONCURRENCY = 2;
+
 const client = createPublicClient({
   chain: base,
-  transport: http("https://mainnet.base.org", {
+  transport: http(RPC_URL, {
     timeout: 25000,
-    retryCount: 1,
+    retryCount: 0,
   }),
 });
 
@@ -107,6 +114,74 @@ const oracleAbi = [
   },
 ] as const;
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableError(error: unknown): boolean {
+  const message =
+    error instanceof Error
+      ? error.message.toLowerCase()
+      : String(error).toLowerCase();
+
+  return [
+    "429",
+    "rate limit",
+    "too many requests",
+    "503",
+    "502",
+    "500",
+    "504",
+    "timeout",
+    "timed out",
+    "econnreset",
+    "econnrefused",
+    "network error",
+    "socket",
+    "fetch failed",
+    "temporarily unavailable",
+    "overloaded",
+  ].some((term) => message.includes(term));
+}
+
+async function withRetry<T>(
+  operation: () => Promise<T>
+): Promise<T> {
+  let lastError: unknown;
+
+  for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+
+      if (
+        attempt >= MAX_RETRIES ||
+        !isRetryableError(error)
+      ) {
+        throw error;
+      }
+
+      const delay =
+        RETRY_BASE_DELAY_MS * Math.pow(2, attempt);
+
+      await sleep(delay);
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(String(lastError));
+}
+
+function errorMessage(error: unknown): string {
+  return (
+    error instanceof Error
+      ? error.message
+      : String(error)
+  ).slice(0, 500);
+}
+
 function calculateUsdValue(
   rawAmount: bigint,
   priceRaw: bigint
@@ -153,12 +228,14 @@ async function getMarketPosition(
   oracleAddress: `0x${string}`,
   wallet: `0x${string}`
 ) {
-  const snapshot = await client.readContract({
-    address: marketAddress,
-    abi: marketAbi,
-    functionName: "getAccountSnapshot",
-    args: [wallet],
-  });
+  const snapshot = await withRetry(() =>
+    client.readContract({
+      address: marketAddress,
+      abi: marketAbi,
+      functionName: "getAccountSnapshot",
+      args: [wallet],
+    })
+  );
 
   const [
     errorCode,
@@ -185,22 +262,28 @@ async function getMarketPosition(
     marketDecimals,
     isCollateral,
   ] = await Promise.all([
-    client.readContract({
-      address: marketAddress,
-      abi: marketAbi,
-      functionName: "underlying",
-    }),
-    client.readContract({
-      address: marketAddress,
-      abi: erc20Abi,
-      functionName: "decimals",
-    }),
-    client.readContract({
-      address: MOONWELL_COMPTROLLER,
-      abi: comptrollerAbi,
-      functionName: "checkMembership",
-      args: [wallet, marketAddress],
-    }),
+    withRetry(() =>
+      client.readContract({
+        address: marketAddress,
+        abi: marketAbi,
+        functionName: "underlying",
+      })
+    ),
+    withRetry(() =>
+      client.readContract({
+        address: marketAddress,
+        abi: erc20Abi,
+        functionName: "decimals",
+      })
+    ),
+    withRetry(() =>
+      client.readContract({
+        address: MOONWELL_COMPTROLLER,
+        abi: comptrollerAbi,
+        functionName: "checkMembership",
+        args: [wallet, marketAddress],
+      })
+    ),
   ]);
 
   const [
@@ -209,27 +292,35 @@ async function getMarketPosition(
     underlyingDecimals,
     priceRaw,
   ] = await Promise.all([
-    client.readContract({
-      address: underlyingAddress,
-      abi: erc20Abi,
-      functionName: "symbol",
-    }),
-    client.readContract({
-      address: underlyingAddress,
-      abi: erc20Abi,
-      functionName: "name",
-    }),
-    client.readContract({
-      address: underlyingAddress,
-      abi: erc20Abi,
-      functionName: "decimals",
-    }),
-    client.readContract({
-      address: oracleAddress,
-      abi: oracleAbi,
-      functionName: "getUnderlyingPrice",
-      args: [marketAddress],
-    }),
+    withRetry(() =>
+      client.readContract({
+        address: underlyingAddress,
+        abi: erc20Abi,
+        functionName: "symbol",
+      })
+    ),
+    withRetry(() =>
+      client.readContract({
+        address: underlyingAddress,
+        abi: erc20Abi,
+        functionName: "name",
+      })
+    ),
+    withRetry(() =>
+      client.readContract({
+        address: underlyingAddress,
+        abi: erc20Abi,
+        functionName: "decimals",
+      })
+    ),
+    withRetry(() =>
+      client.readContract({
+        address: oracleAddress,
+        abi: oracleAbi,
+        functionName: "getUnderlyingPrice",
+        args: [marketAddress],
+      })
+    ),
   ]);
 
   const supplyRaw = calculateUnderlyingAmount(
@@ -278,6 +369,62 @@ async function getMarketPosition(
   };
 }
 
+async function processMarkets(
+  markets: readonly `0x${string}`[],
+  oracleAddress: `0x${string}`,
+  wallet: `0x${string}`
+) {
+  const results: Array<
+    | {
+        success: true;
+        marketAddress: `0x${string}`;
+        position: Awaited<ReturnType<typeof getMarketPosition>>;
+      }
+    | {
+        success: false;
+        marketAddress: `0x${string}`;
+        error: string;
+      }
+  > = [];
+
+  for (
+    let index = 0;
+    index < markets.length;
+    index += MARKET_CONCURRENCY
+  ) {
+    const batch = markets.slice(
+      index,
+      index + MARKET_CONCURRENCY
+    );
+
+    const batchResults = await Promise.all(
+      batch.map(async (marketAddress) => {
+        try {
+          return {
+            success: true as const,
+            marketAddress,
+            position: await getMarketPosition(
+              marketAddress,
+              oracleAddress,
+              wallet
+            ),
+          };
+        } catch (error) {
+          return {
+            success: false as const,
+            marketAddress,
+            error: errorMessage(error),
+          };
+        }
+      })
+    );
+
+    results.push(...batchResults);
+  }
+
+  return results;
+}
+
 export async function GET(request: NextRequest) {
   const address =
     request.nextUrl.searchParams.get("address");
@@ -296,43 +443,26 @@ export async function GET(request: NextRequest) {
     const wallet = address as `0x${string}`;
 
     const [markets, oracleAddress] = await Promise.all([
-      client.readContract({
-        address: MOONWELL_COMPTROLLER,
-        abi: comptrollerAbi,
-        functionName: "getAllMarkets",
-      }),
-      client.readContract({
-        address: MOONWELL_COMPTROLLER,
-        abi: comptrollerAbi,
-        functionName: "oracle",
-      }),
+      withRetry(() =>
+        client.readContract({
+          address: MOONWELL_COMPTROLLER,
+          abi: comptrollerAbi,
+          functionName: "getAllMarkets",
+        })
+      ),
+      withRetry(() =>
+        client.readContract({
+          address: MOONWELL_COMPTROLLER,
+          abi: comptrollerAbi,
+          functionName: "oracle",
+        })
+      ),
     ]);
 
-    const results = await Promise.all(
-      markets.map(async (marketAddress) => {
-        try {
-          return {
-            success: true as const,
-            marketAddress,
-            position: await getMarketPosition(
-              marketAddress,
-              oracleAddress,
-              wallet
-            ),
-          };
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error
-              ? error.message
-              : String(error);
-
-          return {
-            success: false as const,
-            marketAddress,
-            error: errorMessage.slice(0, 500),
-          };
-        }
-      })
+    const results = await processMarkets(
+      markets,
+      oracleAddress,
+      wallet
     );
 
     const positions = results.flatMap((item) =>
@@ -348,6 +478,9 @@ export async function GET(request: NextRequest) {
         error: item.error,
       }));
 
+    const marketScanComplete =
+      marketErrors.length === 0;
+
     const supplyUsdValues = positions.map(
       (item) => item.supplyUsd
     );
@@ -356,13 +489,13 @@ export async function GET(request: NextRequest) {
       (item) => item.borrowUsd
     );
 
-    const supplyUsdComplete = supplyUsdValues.every(
-      (value) => value !== null
-    );
+    const supplyUsdComplete =
+      marketScanComplete &&
+      supplyUsdValues.every((value) => value !== null);
 
-    const borrowUsdComplete = borrowUsdValues.every(
-      (value) => value !== null
-    );
+    const borrowUsdComplete =
+      marketScanComplete &&
+      borrowUsdValues.every((value) => value !== null);
 
     const supplyUsdTotal = supplyUsdComplete
       ? supplyUsdValues.reduce(
@@ -386,9 +519,15 @@ export async function GET(request: NextRequest) {
       (item) => BigInt(item.borrowRaw) > ZERO
     ).length;
 
+    const status = marketScanComplete
+      ? "complete"
+      : "partial";
+
     return NextResponse.json(
       {
         success: true,
+        dataComplete: marketScanComplete,
+        status,
         source: "Moonwell Comptroller Onchain Read",
         priceSource: "Moonwell Protocol Oracle",
         protocol: "Moonwell",
@@ -398,6 +537,8 @@ export async function GET(request: NextRequest) {
         oracleAddress,
         marketCount: markets.length,
         checkedMarketCount: results.length,
+        successfulMarketCount:
+          results.length - marketErrors.length,
         failedMarketCount: marketErrors.length,
         positionCount: positions.length,
         supplyCount,
@@ -413,9 +554,23 @@ export async function GET(request: NextRequest) {
               ? null
               : borrowUsdTotal.toFixed(2),
           complete:
-            supplyUsdComplete &&
-            borrowUsdComplete &&
-            marketErrors.length === 0,
+            supplyUsdComplete && borrowUsdComplete,
+        },
+        scan: {
+          totalMarkets: markets.length,
+          successfulMarkets:
+            results.length - marketErrors.length,
+          failedMarkets: marketErrors.length,
+          dataComplete: marketScanComplete,
+          retryEnabled: true,
+          maxRetries: MAX_RETRIES,
+          marketConcurrency: MARKET_CONCURRENCY,
+        },
+        rpc: {
+          provider: RPC_URL,
+          retryEnabled: true,
+          maxRetries: MAX_RETRIES,
+          marketConcurrency: MARKET_CONCURRENCY,
         },
         marketErrors,
       },
@@ -426,18 +581,22 @@ export async function GET(request: NextRequest) {
       }
     );
   } catch (error) {
-    const errorMessage =
-      error instanceof Error
-        ? error.message
-        : String(error);
+    const details = errorMessage(error);
 
     console.error("[Moonwell Positions API]", error);
 
     return NextResponse.json(
       {
         success: false,
+        dataComplete: false,
+        status: "error",
         error: "Unable to retrieve Moonwell positions.",
-        details: errorMessage.slice(0, 500),
+        details,
+        rpc: {
+          provider: RPC_URL,
+          retryEnabled: true,
+          maxRetries: MAX_RETRIES,
+        },
       },
       {
         status: 502,
