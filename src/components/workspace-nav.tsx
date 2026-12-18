@@ -1,5 +1,7 @@
+
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -10,7 +12,6 @@ import {
   Compass,
   FileSearch,
   LayoutDashboard,
-  Zap,
 } from "lucide-react";
 import ConnectWallet from "@/components/wallet/connect-wallet";
 
@@ -28,21 +29,36 @@ export default function WorkspaceNav() {
 
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#070d19]/95 shadow-[0_12px_40px_rgba(0,0,0,0.22)] backdrop-blur-2xl">
-      <div className="mx-auto flex min-h-[76px] max-w-[1800px] items-center gap-5 px-4 sm:px-6 xl:px-9">
-        <Link href="/" className="flex shrink-0 items-center gap-3" aria-label="BasePulse home">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-400 via-blue-600 to-indigo-700 shadow-[0_8px_25px_rgba(37,99,235,0.35)]">
-            <Zap className="h-5 w-5 text-white" />
-          </span>
-          <span className="hidden sm:block">
-            <span className="block text-base font-bold tracking-tight text-white">BasePulse</span>
-            <span className="mt-0.5 block text-[9px] font-semibold uppercase tracking-[0.22em] text-slate-500">Financial Intelligence</span>
-          </span>
+      <div className="mx-auto flex min-h-[96px] max-w-[1800px] items-center gap-4 px-4 sm:px-6 xl:px-9">
+
+        <Link
+          href="/"
+          className="flex shrink-0 items-center transition-opacity hover:opacity-90"
+          aria-label="BasePulse AI home"
+        >
+          <Image
+            src="/basepulse-logo.gif"
+            alt="BasePulse AI Official Animated Logo"
+            width={96}
+            height={96}
+            unoptimized
+            priority
+            className="h-[72px] w-[72px] rounded-xl object-contain sm:h-[88px] sm:w-[88px]"
+          />
         </Link>
 
-        <nav aria-label="Main navigation" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <nav
+          aria-label="Main navigation"
+          className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
           {navigation.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(`${item.href}/`));
+
+            const active =
+              pathname === item.href ||
+              (item.href !== "/" &&
+                pathname.startsWith(`${item.href}/`));
+
             return (
               <Link
                 key={item.href}
@@ -63,11 +79,14 @@ export default function WorkspaceNav() {
 
         <div className="hidden shrink-0 items-center gap-2 md:flex">
           <span className="mr-1 hidden items-center gap-1.5 text-[10px] font-medium text-emerald-400 xl:inline-flex">
-            <Activity className="h-3.5 w-3.5" /> BASE MAINNET
+            <Activity className="h-3.5 w-3.5" />
+            BASE MAINNET
           </span>
+
           <ConnectWallet />
         </div>
       </div>
+
       <div className="border-t border-white/[0.045] px-4 py-2 md:hidden">
         <div className="flex justify-end">
           <ConnectWallet />
